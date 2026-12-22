@@ -6,7 +6,7 @@
 
     <groupId>name.ulbricht</groupId>
     <artifactId>stitch-maze</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>1.0.0</version>
 
     <name>Stitch Maze</name>
     <description>Find the hoard in a dark maze and bring it back before the torch burns out</description>
@@ -76,7 +76,7 @@
         <!-- name of the launcher and the application folder: no space, so that it is safe on every platform -->
         <app.name>StitchMaze</app.name>
         <!-- jpackage accepts only numeric versions -->
-        <app.version>0.1.0</app.version>
+        <app.version>1.0.0</app.version>
         <!-- jpackage icon arguments, set in the platform profiles; empty: the Java icon -->
         <app.icon.args/>
         <!-- jpackage arguments for files delivered with the application, such as examples; empty: none -->
