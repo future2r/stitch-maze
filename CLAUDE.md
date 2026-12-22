@@ -1,7 +1,7 @@
 # Stitch Maze
 
 A maze game in first person with JavaFX 3D, with Java 27 and JavaFX 27: find the hoard in a dark maze and bring it
-back to the entrance before the torch burns out. Features and usage: `README.md`.
+back to the entrance before the torch burns out.
 
 ## Build
 
@@ -32,57 +32,19 @@ back to the entrance before the torch burns out. Features and usage: `README.md`
 
 ## Game design
 
-The rules follow the 1982 maze game Mazogs as closely as possible; the look, the names, the creatures and the levels
-are our own. Done so far:
-
-- Move budget: four times the shortest way from the entrance to the hoard (`Game.MOVE_FACTOR`). Every step costs a
-  move, turning is free; at zero the game is lost, unless that last step brought the hoard out. The torch shows the
-  budget: the fewer moves are left, the weaker and shorter its light.
-- Hoard: it lies on the block farthest from the entrance; stepping onto it picks it up, stepping onto the entrance
-  with it wins.
-- Prisoners (`Game.PRISONERS`, apart by `Game.PRISONER_SPACING`) sit behind bars in niches of inner walls. Stepping
-  in front of one lays a glowing trail of balls of yarn along the shortest way to the current goal, the hoard or,
-  with it, the entrance; it fades after `Trail.DURATION`.
-- Overview (space bar or the map button): the camera rises above the player and looks down for a few seconds, the
-  ceiling swapped for the tops of the walls, with marks for the player, the entrance, the hoard, the blades and the
-  creatures. It shows only the surroundings and costs `Game.OVERVIEW_COST_SHARE` of the budget; it is refused when it
-  would leave no move. There is no minimap, since it would make the overview worthless.
-- Creatures (`Game.CREATURES`, angry teddy bears with glowing red eyes) stand on passages at least
-  `Game.CREATURE_SAFE_DISTANCE` steps from the entrance. The wandering ones move in step with the player's steps
-  (with `Game.WANDER_CHANCE`), never onto the entrance or the hoard. Meeting one, by stepping onto it or by it
-  stepping onto the player, starts a fight: with a blade the player always wins and the blade breaks; without,
-  `Game.FIGHT_WIN_CHANCE` decides, and losing ends the game. A slain creature is gone.
-- Blades (`Game.BLADES`) lie in the maze; stepping onto one picks it up if the player has none and does not carry
-  the hoard. Picking up the hoard leaves the blade on its block. A blade can also be bought (`B` or the blade button)
-  for half of the moves left, on the same terms.
-- Difficulty (`Difficulty`, keys `1` to `3`, kept in the preferences like the sound switch) sets the size of the
-  maze (`rooms`), the share of wandering creatures (none, half, all), how far a wandering creature scents the
-  player and then comes for it instead of wandering at random (`scentDistance`), and how high the overview looks
-  down from (`overviewHeight`): the harder, the larger the maze and the less the overview shows.
-- The look is crocheted: the hoard (a chest), the prisoners (skeletons with glowing eye sockets), the creatures and
-  the blades are billboard sprites, and walls, floor and ceiling are crocheted textures. The entrance (a shaft of
-  daylight) and the marks on the floor are drawn in code.
-- `Hands` shows what the player holds: the torch at the bottom left (`HeldTorch`, its flame a picture of its own
-  that sways with the light and shrinks as the torch burns down), a carried blade or the hoard at the bottom right;
-  they dip with every step, and the blade strikes in a fight. `FightScene` shows a fight: the creature leaps at the
-  player and tumbles away, or the view flashes red.
-- `StatusBar` shows the moves left, a bar for the torch and the goal; at the top right are buttons for the overview
-  and for buying a blade (each with its cost) and the help (`HelpPanel`, also `F1`), which lists the keys.
-- Everything works with the mouse too: crocheted keys for moving at the bottom in the middle, and at the top right,
-  below the buttons, switches for the sounds, the music and full screen and a key for a new maze. The mouse
-  pointer is crocheted as well (`sprites/cursor.png`, its tip in `GameView.CURSOR_TIP_X` and `CURSOR_TIP_Y`).
-- Sounds from WAV files: steps, the crackling torch, the hoard, the prisoner, the overview, a blade, a fight, a
-  growl when a creature comes near, winning and losing. `T` mutes them. Quiet background music
-  (`music/dungeon.wav`, mono, 16 bit, 22.05 kHz to keep it small) loops apart from them and is switched with `M`;
-  both switches are kept in the preferences. `F11` switches to full screen.
-- The end of a game shows a crocheted trophy for a win and a skull for a loss above the message.
-- The crocheted logo (`sprites/logo.png`) shows for a moment at the start and heads the help.
+- The rules follow the 1982 maze game Mazogs as closely as possible; the look, the names, the creatures and the
+  levels are our own.
+- The numbers of the rules are constants in `Game`, `Trail` and `Difficulty`; change them there.
+- There is no minimap: it would make the overview, which costs moves, worthless.
+- Every action works with the keyboard and with the mouse, and the help lists every key.
+- Choices of the player (difficulty, sounds, music) are kept in the preferences.
 
 ## Project specifics
 
 - Packages `model` and `sound` do not know JavaFX; keep it that way. `sound` plays the WAV files
-  `sounds/<sound>-<variant>.wav` (mono, 16 bit, 44.1 kHz) with Java Sound; without a sound device `SoundPlayer`
-  stays silent. `GameView(long)` is silent, at normal difficulty and keeps no settings, for snapshots.
+  `sounds/<sound>-<variant>.wav` (mono, 16 bit, 44.1 kHz) and the music `music/dungeon.wav` (mono, 16 bit,
+  22.05 kHz to keep it small) with Java Sound; without a sound device `SoundPlayer` stays silent.
+  `GameView(long)` is silent, at normal difficulty and keeps no settings, for snapshots.
 - JavaFX takes only a few point lights into account. The torch comes first in the scene, and there are only two
   more (hoard and entrance); anything else that glows uses a self-illuminated picture, not a light.
 - `Maze` is immutable; `MazeGenerator` creates it from a seed and a size in rooms (a maze of n rooms per side has
