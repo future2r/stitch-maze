@@ -6,7 +6,7 @@
 
     <groupId>name.ulbricht</groupId>
     <artifactId>stitch-maze</artifactId>
-    <version>1.0.1-SNAPSHOT</version>
+    <version>1.0.1</version>
 
     <name>Stitch Maze</name>
     <description>Find the hoard in a dark maze and bring it back before the torch burns out</description>
