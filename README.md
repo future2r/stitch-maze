@@ -48,7 +48,7 @@ The logo, the crocheted figures, the torch, the balls of yarn, the symbols and t
 author of the game; the application icon is the ball of yarn of the logo.
 
 The sounds are cut and mixed from sources in the public domain
-([CC0](https://creativecommons.org/publicdomain/zero/1.0/)), except the prisoner's chord, which is synthesized:
+([CC0](https://creativecommons.org/publicdomain/zero/1.0/)):
 
 | Sound | Source |
 | --- | --- |
@@ -58,6 +58,7 @@ The sounds are cut and mixed from sources in the public domain
 | Growl | "Silent beast growls" by pauliuw, OpenGameArt |
 | Fight | "Monster snarls" by Darsycho, OpenGameArt |
 | Overview | "Short wind sound" by remaxim, OpenGameArt |
+| Prisoner | [Sigh by the Mouth](https://bigsoundbank.com/sigh-by-the-mouth-s1405.html) by Joseph Sardin, BigSoundBank |
 
 The background music is [Dungeon Ambience](https://opengameart.org/content/dungeon-ambience) by yd, OpenGameArt
 (CC0), converted to a mono WAV file.

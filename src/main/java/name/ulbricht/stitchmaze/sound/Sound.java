@@ -16,7 +16,7 @@ public enum Sound {
     /// Gold coins clinking, when the hoard is picked up.
     PICKUP(1),
 
-    /// A soft, shimmering chord, when a prisoner shows the way.
+    /// A soft, ghostly breath, when a prisoner shows the way.
     PRISONER(1),
 
     /// A gust of wind, when the overview rises above the maze.
