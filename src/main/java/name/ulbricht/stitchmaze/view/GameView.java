@@ -12,6 +12,7 @@ import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
+import javafx.geometry.Dimension2D;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.AmbientLight;
@@ -23,7 +24,6 @@ import javafx.scene.PointLight;
 import javafx.scene.Scene;
 import javafx.scene.SceneAntialiasing;
 import javafx.scene.SubScene;
-import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.image.Image;
@@ -61,7 +61,8 @@ import name.ulbricht.stitchmaze.sound.SoundPlayer;
 /// The game: the maze seen through the player's eyes, with the status at the top left and buttons for the overview,
 /// a blade and the help at the top right. The arrow keys or `W`, `A`, `S`, `D` move the player, the space bar shows
 /// the overview, `B` buys a blade, `T` mutes the sounds, `M` switches the music, `F11` switches to full screen, `F1`
-/// shows the help, `1` to `3` choose the difficulty of a new maze and `N` creates a new maze.
+/// shows the help, `1` to `3` choose the difficulty of a new maze and `N` creates a new maze. The keys for moving at
+/// the bottom right are in reach of the thumb on a tablet; they grow with the view.
 public final class GameView extends StackPane {
 
     /// The highest seed chosen at random.
@@ -70,19 +71,29 @@ public final class GameView extends StackPane {
     private static final Color DARKNESS = Color.BLACK;
     private static final Color AMBIENT = Color.rgb(34, 29, 24);
     private static final Color OVERVIEW_AMBIENT = Color.rgb(170, 160, 145);
-    private static final Color COST_COLOR = Color.rgb(255, 200, 80);
-    /// The height of the pictures on the buttons in pixels, how much a button grows under the mouse, and how faint
-    /// the map button gets when an overview cannot be paid for.
+    /// The height of the pictures on the buttons in pixels.
     private static final double BUTTON_HEIGHT = 40;
     /// The height of the picture above the message at the end of a game, in pixels.
     private static final double END_PICTURE_HEIGHT = 150;
-    private static final double HOVER_SCALE = 1.08;
-    /// The height of the crocheted keys at the top right and of the keys for moving, in pixels.
+    /// The height of the crocheted keys at the top right, in pixels.
     private static final double SWITCH_HEIGHT = 46;
-    private static final double PAD_HEIGHT = 58;
+    /// The height of the keys for moving: a share of the width or the height of the view, whichever gives less,
+    /// within limits in pixels.
+    private static final double PAD_WIDTH_SHARE = 0.062;
+    private static final double PAD_HEIGHT_SHARE = 0.092;
+    private static final double PAD_MIN_HEIGHT = 46;
+    private static final double PAD_MAX_HEIGHT = 84;
+    /// The gap between the keys for moving and between them and the right edge, in pixels, and their distance from
+    /// the bottom as a share of their height: a thumb rests a little above the corner.
+    private static final double PAD_GAP = 10;
+    private static final double PAD_RIGHT = 24;
+    private static final double PAD_BOTTOM_SHARE = 0.7;
+    /// The space to keep around the help in the smallest view, in pixels.
+    private static final double HELP_MARGIN = 10;
     /// The point of the crocheted mouse pointer that clicks, in pixels of its picture.
     private static final double CURSOR_TIP_X = 4;
     private static final double CURSOR_TIP_Y = 2;
+    /// How faint a button gets when the player cannot pay for it.
     private static final double UNAVAILABLE_OPACITY = 0.45;
     private static final Color MESSAGE_BACKGROUND = Color.rgb(0, 0, 0, 0.6);
     private static final Color TORCH_MARK = Color.rgb(255, 170, 70);
@@ -130,10 +141,15 @@ public final class GameView extends StackPane {
     private final StatusBar status = new StatusBar();
     private final Hands hands = new Hands(this.rig.flame());
     private final FightScene fight = new FightScene();
-    private final Label message = new Label();
+    private final Label messageText = new Label();
+    private final HBox againButton = Buttons.text(Messages.format("game.again"), this::toggleNewMazePanel);
     private final HelpPanel help = new HelpPanel();
+    private final NewMazePanel newMazePanel = new NewMazePanel(this::changeDifficulty);
     /// The picture above the message at the end of a game: a trophy for a win, a skull for a loss.
     private final ImageView endPicture = new ImageView();
+    /// The end of a game: the picture, the message and the button for a new maze.
+    private final VBox message = new VBox(14, this.endPicture, this.messageText, this.againButton);
+    private final List<ImageView> padKeys = new ArrayList<>();
     private final Image wonPicture = SpriteArt.figure("won");
     private final Image lostPicture = SpriteArt.figure("lost");
     private final Label overviewCost = new Label();
@@ -206,18 +222,19 @@ public final class GameView extends StackPane {
 
         StackPane.setAlignment(this.status, Pos.TOP_LEFT);
         StackPane.setMargin(this.status, new Insets(10, 14, 10, 14));
-        this.message.setTextFill(Color.WHITE);
-        this.message.setFont(Font.font(null, FontWeight.BOLD, 26));
-        this.message.setTextAlignment(TextAlignment.CENTER);
+        this.messageText.setTextFill(Color.WHITE);
+        this.messageText.setFont(Font.font(null, FontWeight.BOLD, 26));
+        this.messageText.setTextAlignment(TextAlignment.CENTER);
         this.endPicture.setPreserveRatio(true);
         this.endPicture.setFitHeight(END_PICTURE_HEIGHT);
-        this.message.setGraphic(this.endPicture);
-        this.message.setContentDisplay(ContentDisplay.TOP);
-        this.message.setGraphicTextGap(14);
+        this.message.setAlignment(Pos.CENTER);
         this.message.setPadding(new Insets(20, 32, 20, 32));
+        this.message.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         StatusBar.frame(this.message);
         final var buttons = createButtons();
         final var pad = createPad();
+        widthProperty().subscribe(_ -> sizePad(pad));
+        heightProperty().subscribe(_ -> sizePad(pad));
         this.notice.setTextFill(Color.WHITE);
         this.notice.setFont(Font.font(null, FontWeight.BOLD, 18));
         this.notice.setPadding(new Insets(10, 20, 10, 20));
@@ -228,7 +245,7 @@ public final class GameView extends StackPane {
         StackPane.setMargin(this.notice, new Insets(90, 14, 10, 14));
         this.noticeTimer.setOnFinished(_ -> this.notice.setVisible(false));
         getChildren().setAll(subScene, this.hands, pad, this.fight, this.status, buttons, this.notice,
-                this.message, this.help);
+                this.message, this.newMazePanel, this.help);
         setBackground(Background.fill(DARKNESS));
         setFocusTraversable(true);
         setOnKeyPressed(this::keyPressed);
@@ -264,6 +281,16 @@ public final class GameView extends StackPane {
         this.sounds.close();
     }
 
+    /// Returns the smallest size of the view that shows the whole help. The view must be in a scene, because the
+    /// size depends on the fonts and on the language.
+    ///
+    /// @return the size in pixels
+    public Dimension2D smallestSize() {
+        this.help.applyCss();
+        return new Dimension2D(Math.ceil(this.help.prefWidth(-1)) + 2 * HELP_MARGIN,
+                Math.ceil(this.help.prefHeight(-1)) + 2 * HELP_MARGIN);
+    }
+
     /// Creates the maze of a seed, as large as the difficulty asks for.
     private Maze createMaze(final long seed) {
         final var rooms = this.settings.difficulty().rooms();
@@ -271,6 +298,7 @@ public final class GameView extends StackPane {
     }
 
     private void show(final Maze maze, final Pose start, final long seed) {
+        this.newMazePanel.setVisible(false);
         endOverview();
         this.fight.stop();
         this.trail.hide();
@@ -303,8 +331,7 @@ public final class GameView extends StackPane {
         this.world.getChildren().setAll(this.mazeNode, this.trail, this.overviewMarks);
         this.world.getChildren().addAll(this.billboards);
         this.rig.place(start);
-        this.help.show(Messages.format("difficulty." + this.settings.difficulty().name()),
-                this.game.overviewCost());
+        this.help.show(this.game.overviewCost());
         this.overviewCost.setText(Messages.format("game.overview.cost", this.game.overviewCost()));
         update();
     }
@@ -522,13 +549,14 @@ public final class GameView extends StackPane {
         };
         this.message.setVisible(over != null);
         if (over != null) {
-            this.message.setText(over + "\n" + Messages.format("game.again"));
+            this.messageText.setText(over);
             this.endPicture.setImage(this.game.state() == Game.State.WON ? this.wonPicture : this.lostPicture);
         }
     }
 
     /// Creates the buttons at the top right: the map and a blade, each with its cost beside it, and the help, and
-    /// below them the switches for the sounds, the music and full screen and the key for a new maze.
+    /// below them the switches for the sounds, the music and full screen and the key for a new maze, which asks for
+    /// the difficulty first.
     private VBox createButtons() {
         priced(this.overviewButton, "map", this.overviewCost, this::startOverview);
         priced(this.bladeButton, "blade", this.bladeCost, this::buyBlade);
@@ -538,13 +566,14 @@ public final class GameView extends StackPane {
         info.setPreserveRatio(true);
         info.setFitHeight(BUTTON_HEIGHT);
         final var helpButton = new HBox(info);
-        button(helpButton, this.help::toggle);
+        Buttons.make(helpButton, this::toggleHelp);
         final var top = new HBox(10, this.overviewButton, this.bladeButton, helpButton);
         top.setPickOnBounds(false);
         final var switches = new HBox(8, key(this.soundSwitch, SWITCH_HEIGHT, this::toggleSounds),
                 key(this.musicSwitch, SWITCH_HEIGHT, this::toggleMusic),
                 key(this.fullScreenSwitch, SWITCH_HEIGHT, this::toggleFullScreen),
-                key(new ImageView(SpriteArt.figure("new-maze")), SWITCH_HEIGHT, this::newRandomMaze));
+                key(new ImageView(SpriteArt.figure("new-maze")), SWITCH_HEIGHT,
+                        this::toggleNewMazePanel));
         switches.setPickOnBounds(false);
         switches.setAlignment(Pos.CENTER_RIGHT);
         updateSwitches();
@@ -561,24 +590,34 @@ public final class GameView extends StackPane {
         return buttons;
     }
 
-    /// Creates the keys for moving at the bottom in the middle, laid out like the arrow keys.
+    /// Creates the keys for moving at the bottom right, laid out like the arrow keys; [#sizePad] gives them their size.
     private VBox createPad() {
-        final var forward = key(new ImageView(SpriteArt.figure("key-forward")), PAD_HEIGHT,
-                () -> move(Walker.Command.FORWARD));
-        final var row = new HBox(6, key(new ImageView(SpriteArt.figure("key-left")), PAD_HEIGHT,
-                () -> move(Walker.Command.TURN_LEFT)),
-                key(new ImageView(SpriteArt.figure("key-back")), PAD_HEIGHT, () -> move(Walker.Command.BACK)),
-                key(new ImageView(SpriteArt.figure("key-right")), PAD_HEIGHT,
-                        () -> move(Walker.Command.TURN_RIGHT)));
+        final var forward = padKey("key-forward", Walker.Command.FORWARD);
+        final var row = new HBox(PAD_GAP, padKey("key-left", Walker.Command.TURN_LEFT),
+                padKey("key-back", Walker.Command.BACK), padKey("key-right", Walker.Command.TURN_RIGHT));
         row.setAlignment(Pos.CENTER);
         row.setPickOnBounds(false);
-        final var pad = new VBox(4, forward, row);
+        final var pad = new VBox(PAD_GAP, forward, row);
         pad.setAlignment(Pos.BOTTOM_CENTER);
         pad.setPickOnBounds(false);
         pad.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-        StackPane.setAlignment(pad, Pos.BOTTOM_CENTER);
-        StackPane.setMargin(pad, new Insets(10, 14, 14, 14));
+        StackPane.setAlignment(pad, Pos.BOTTOM_RIGHT);
         return pad;
+    }
+
+    private ImageView padKey(final String picture, final Walker.Command command) {
+        final var view = key(new ImageView(SpriteArt.figure(picture)), PAD_MIN_HEIGHT, () -> move(command));
+        this.padKeys.add(view);
+        return view;
+    }
+
+    /// Fits the keys for moving to the size of the view, and keeps what the player holds clear of them.
+    private void sizePad(final VBox pad) {
+        final var height = Math.clamp(Math.min(getWidth() * PAD_WIDTH_SHARE, getHeight() * PAD_HEIGHT_SHARE),
+                PAD_MIN_HEIGHT, PAD_MAX_HEIGHT);
+        this.padKeys.forEach(view -> view.setFitHeight(height));
+        StackPane.setMargin(pad, new Insets(0, PAD_RIGHT, height * PAD_BOTTOM_SHARE, 0));
+        this.hands.setRightMargin(PAD_RIGHT + pad.prefWidth(-1) + PAD_GAP);
     }
 
     /// Makes a crocheted picture a key: a little larger under the mouse, and running an action when clicked.
@@ -588,8 +627,8 @@ public final class GameView extends StackPane {
         view.setSmooth(true);
         view.setPickOnBounds(true);
         view.hoverProperty().subscribe(hover -> {
-            view.setScaleX(hover ? HOVER_SCALE : 1);
-            view.setScaleY(hover ? HOVER_SCALE : 1);
+            view.setScaleX(hover ? Buttons.HOVER_SCALE : 1);
+            view.setScaleY(hover ? Buttons.HOVER_SCALE : 1);
         });
         view.setOnMouseClicked(_ -> action.run());
         return view;
@@ -615,17 +654,17 @@ public final class GameView extends StackPane {
         final var view = new ImageView(SpriteArt.figure(picture));
         view.setPreserveRatio(true);
         view.setFitHeight(BUTTON_HEIGHT);
-        cost.setTextFill(COST_COLOR);
+        cost.setTextFill(Buttons.COLOR);
         cost.setFont(Font.font(null, FontWeight.BOLD, 18));
         cost.setMinWidth(Region.USE_PREF_SIZE);
         panel.getChildren().setAll(view, cost);
         panel.setAlignment(Pos.CENTER);
-        button(panel, action);
+        Buttons.make(panel, action);
     }
 
-    /// Buys a blade, if the player can pay for it and stands still.
+    /// Buys a blade, if the player can pay for it and stands still and no panel hides the view.
     private void buyBlade() {
-        if (this.overview != null || this.walker.isMoving() || !this.game.canBuyBlade()) {
+        if (this.overview != null || isPanelOpen() || this.walker.isMoving() || !this.game.canBuyBlade()) {
             return;
         }
         this.game.buyBlade();
@@ -634,22 +673,10 @@ public final class GameView extends StackPane {
         update();
     }
 
-    /// Makes a panel a button: framed like the status bar, a little larger under the mouse, and running an action
-    /// when clicked.
-    private static void button(final HBox panel, final Runnable action) {
-        panel.setPadding(new Insets(6, 10, 6, 10));
-        StatusBar.frame(panel);
-        panel.hoverProperty().subscribe(hover -> {
-            panel.setScaleX(hover ? HOVER_SCALE : 1);
-            panel.setScaleY(hover ? HOVER_SCALE : 1);
-        });
-        panel.setOnMouseClicked(_ -> action.run());
-    }
-
     /// Lets the camera rise above the player, look down on the surroundings for a moment and come back, if the
-    /// player can pay for it and stands still.
+    /// player can pay for it and stands still and no panel hides the view.
     private void startOverview() {
-        if (this.overview != null || this.walker.isMoving() || !this.game.canOverview()) {
+        if (this.overview != null || isPanelOpen() || this.walker.isMoving() || !this.game.canOverview()) {
             return;
         }
         this.game.overview();
@@ -728,8 +755,33 @@ public final class GameView extends StackPane {
         return this.walker.pose();
     }
 
+    /// Returns the button at the end of a game, for tests.
+    ///
+    /// @return the button
+    HBox againButton() {
+        return this.againButton;
+    }
+
+    /// Returns the choice of the difficulty of a new maze, for tests.
+    ///
+    /// @return the panel
+    NewMazePanel newMazePanel() {
+        return this.newMazePanel;
+    }
+
+    /// Shows or hides the choice of the difficulty of a new maze.
+    void toggleNewMazePanel() {
+        if (this.newMazePanel.isVisible()) {
+            this.newMazePanel.setVisible(false);
+        } else {
+            this.help.setVisible(false);
+            this.newMazePanel.show(this.settings.difficulty());
+        }
+    }
+
     /// Shows or hides the help, as `F1` does.
     void toggleHelp() {
+        this.newMazePanel.setVisible(false);
         this.help.toggle();
     }
 
@@ -792,7 +844,7 @@ public final class GameView extends StackPane {
             case DIGIT3, NUMPAD3 -> changeDifficulty(Difficulty.HARD);
             case F11 -> toggleFullScreen();
             case SPACE -> startOverview();
-            case F1 -> this.help.toggle();
+            case F1 -> toggleHelp();
             case B -> buyBlade();
             default -> {
                 final var command = command(event.getCode());
@@ -816,9 +868,14 @@ public final class GameView extends StackPane {
         newMaze(ThreadLocalRandom.current().nextLong(1, MAX_SEED));
     }
 
-    /// Moves or turns the player, unless the camera is up in the air or the help hides the view.
+    /// Tells whether the help or the choice for a new maze hides the view; nothing may cost moves then.
+    private boolean isPanelOpen() {
+        return this.help.isVisible() || this.newMazePanel.isVisible();
+    }
+
+    /// Moves or turns the player, unless the camera is up in the air or a panel hides the view.
     private void move(final Walker.Command command) {
-        if (this.overview == null && !this.help.isVisible()) {
+        if (this.overview == null && !isPanelOpen()) {
             this.walker.command(command);
         }
     }

@@ -15,8 +15,8 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.util.Duration;
 
-/// What the player holds, drawn over the view: the torch at the bottom left, and at the bottom right a blade or the
-/// hoard while the player carries one. Everything sways a little with each step, and the blade strikes in a fight.
+/// What the player holds, drawn over the view: the torch at the bottom left, and further right a blade or
+/// the hoard while the player carries one. Everything sways a little with each step, and the blade strikes in a fight.
 /// Must be used on the JavaFX thread.
 final class Hands extends StackPane {
 
@@ -64,14 +64,12 @@ final class Hands extends StackPane {
         // than the left one
         this.blade.translateYProperty().bind(this.bob.multiply(BOB * 0.8).add(BLADE_HEIGHT * 0.3));
         StackPane.setAlignment(this.blade, Pos.BOTTOM_RIGHT);
-        StackPane.setMargin(this.blade, new Insets(0, 60, 0, 0));
 
         this.hoard.setPreserveRatio(true);
         this.hoard.setFitHeight(HOARD_HEIGHT);
         this.hoard.setEffect(new DropShadow(18, Color.BLACK));
         this.hoard.translateYProperty().bind(this.bob.multiply(BOB * 0.8).add(HOARD_HEIGHT * 0.25));
         StackPane.setAlignment(this.hoard, Pos.BOTTOM_RIGHT);
-        StackPane.setMargin(this.hoard, new Insets(0, 50, 0, 0));
 
         this.steps.getKeyFrames().setAll(
                 new KeyFrame(Duration.ZERO, new KeyValue(this.bob, 0)),
@@ -90,6 +88,14 @@ final class Hands extends StackPane {
         this.carriesBlade = blade;
         this.carriesHoard = hoard;
         showCarried();
+    }
+
+    /// Keeps the space at the right edge free, for the keys for moving.
+    ///
+    /// @param margin the width of the space in pixels
+    void setRightMargin(final double margin) {
+        StackPane.setMargin(this.blade, new Insets(0, margin, 0, 0));
+        StackPane.setMargin(this.hoard, new Insets(0, margin, 0, 0));
     }
 
     /// Hides the hands while the camera is up in the air, and shows them again afterwards.

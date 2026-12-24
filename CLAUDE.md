@@ -67,7 +67,8 @@ back to the entrance before the torch burns out.
   -Dsnapshot=target/snapshot.png "-Dtest.jvm.options=--add-reads name.ulbricht.stitchmaze=java.desktop"`, optionally
   with `-Dsnapshot.moves=WWD` (`W` forward, `S` back, `A` left, `D` right; `H` and `E` walk the shortest way until
   the hoard or the entrance is two blocks ahead, `C` and `B` likewise to the nearest waiting creature or blade, `P`
-  visits the nearest prisoner, `O` shows the overview, `I` the help; `-Dsnapshot.seed=1` takes another maze). After a
+  visits the nearest prisoner, `O` shows the overview, `I` the help, `N` the choice for a new maze;
+  `-Dsnapshot.seed=1` takes another maze, `-Dsnapshot.width=1368 -Dsnapshot.height=912` another size). After a
   visible change, render `docs/screenshot.png` again with `-Dsnapshot.moves=C`.
 - Never edit the PNG/ICO/ICNS icons by hand: they are the ball of yarn of the logo (`tools/icon.png`), scaled by
   `tools/IconGenerator.java`. Change the picture or the generator, run `java tools/IconGenerator.java` and commit

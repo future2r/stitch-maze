@@ -34,11 +34,12 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 /// `-Dsnapshot.moves=WWDW` walks first (`W` forward, `S` back, `A` left, `D` right; `H` goes along the shortest
 /// way until the hoard is two blocks ahead, `E` likewise to the entrance, `P` visits the nearest prisoner and
 /// looks into the niche, `C` goes until the nearest waiting creature is two blocks ahead, `B` likewise to the
-/// nearest blade, `O` shows the overview, `I` the help). `-Dsnapshot.seed=42` takes another maze than 4711.
+/// nearest blade, `O` shows the overview, `I` the help, `N` the choice for a new maze). `-Dsnapshot.seed=42` takes
+/// another maze than 4711, `-Dsnapshot.width=1368 -Dsnapshot.height=912` another size than 960 × 600.
 class GameViewSnapshot {
 
-    private static final int WIDTH = 960;
-    private static final int HEIGHT = 600;
+    private static final int WIDTH = Integer.getInteger("snapshot.width", 960);
+    private static final int HEIGHT = Integer.getInteger("snapshot.height", 600);
     private static final long SEED = 4711;
 
     @Test
@@ -66,6 +67,7 @@ class GameViewSnapshot {
                         case 'B' -> approach(view, nearest(view, List.copyOf(view.game().blades())), 2);
                         case 'O' -> view.overviewInstantly();
                         case 'I' -> view.toggleHelp();
+                        case 'N' -> view.toggleNewMazePanel();
                         default -> view.walkInstantly(move);
                     }
                 }

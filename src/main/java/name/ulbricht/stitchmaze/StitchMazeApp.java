@@ -16,8 +16,9 @@ public final class StitchMazeApp extends Application {
 
     private static final double WINDOW_WIDTH = 1024;
     private static final double WINDOW_HEIGHT = 720;
-    private static final double MIN_WINDOW_WIDTH = 640;
-    private static final double MIN_WINDOW_HEIGHT = 420;
+    /// The least the smallest window shows, even if the help needs less.
+    private static final double MIN_VIEW_WIDTH = 640;
+    private static final double MIN_VIEW_HEIGHT = 420;
 
     private GameView view;
 
@@ -42,10 +43,17 @@ public final class StitchMazeApp extends Application {
                 Math.min(WINDOW_WIDTH, screen.getWidth() * 0.9), Math.min(WINDOW_HEIGHT, screen.getHeight() * 0.85)));
         AppIcons.apply(primaryStage);
         primaryStage.setTitle(Messages.format("application.title"));
-        primaryStage.setMinWidth(MIN_WINDOW_WIDTH);
-        primaryStage.setMinHeight(MIN_WINDOW_HEIGHT);
         primaryStage.setFullScreenExitHint(Messages.format("fullscreen.hint"));
         primaryStage.show();
+        if (this.view != null) {
+            // the frame of the window is known only now; never ask for more than the screen has
+            final var smallest = this.view.smallestSize();
+            final var scene = primaryStage.getScene();
+            primaryStage.setMinWidth(Math.min(screen.getWidth(),
+                    Math.max(MIN_VIEW_WIDTH, smallest.getWidth()) + primaryStage.getWidth() - scene.getWidth()));
+            primaryStage.setMinHeight(Math.min(screen.getHeight(),
+                    Math.max(MIN_VIEW_HEIGHT, smallest.getHeight()) + primaryStage.getHeight() - scene.getHeight()));
+        }
         root.requestFocus();
     }
 
