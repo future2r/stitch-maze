@@ -20,6 +20,7 @@ back to the entrance before the torch burns out.
 - Run `mvnw verify` before every commit and commit only if it passes. Then review the diff for leftovers (debug
   output, commented-out code, missing tests).
 - Code, identifiers, Javadoc and all documentation are in English.
+- Documentation describes the current state briefly: no history, no user manual, nothing the code already says.
 - Doc comments are Markdown only (`///`, JEP 467); never write `/** */`.
 - Local variables use `var` wherever the type stays exactly the same (not with `null`, lambdas, array initializers,
   numeric widening or boxing).
