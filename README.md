@@ -11,26 +11,10 @@ entrance before your torch burns out.
 
 ## Requirements
 
-- JDK 27, with `JAVA_HOME` pointing to it: Maven runs on it.
-- An entry for this JDK in `~/.m2/toolchains.xml`: compiling, testing, running and packaging use it.
+JDK 27 as `JAVA_HOME` (Maven runs on it) and as a toolchain in `~/.m2/toolchains.xml` (compiling, tests, running and
+packaging use it).
 
-  ```xml
-  <toolchains>
-      <toolchain>
-          <type>jdk</type>
-          <provides>
-              <version>27</version>
-          </provides>
-          <configuration>
-              <jdkHome>/path/to/jdk-27</jdkHome>
-          </configuration>
-      </toolchain>
-  </toolchains>
-  ```
-
-- A graphics card and driver that JavaFX can use for 3D.
-
-Maven itself is provided by the Maven Wrapper.
+The game needs a graphics card and driver that JavaFX can use for 3D.
 
 ## Build and run
 
