@@ -3,6 +3,8 @@ package name.ulbricht.stitchmaze;
 import javafx.application.Application;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
+import javafx.geometry.Dimension2D;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
@@ -46,15 +48,21 @@ public final class StitchMazeApp extends Application {
         primaryStage.setFullScreenExitHint(Messages.format("fullscreen.hint"));
         primaryStage.show();
         if (this.view != null) {
-            // the frame of the window is known only now; never ask for more than the screen has
-            final var smallest = this.view.smallestSize();
-            final var scene = primaryStage.getScene();
-            primaryStage.setMinWidth(Math.min(screen.getWidth(),
-                    Math.max(MIN_VIEW_WIDTH, smallest.getWidth()) + primaryStage.getWidth() - scene.getWidth()));
-            primaryStage.setMinHeight(Math.min(screen.getHeight(),
-                    Math.max(MIN_VIEW_HEIGHT, smallest.getHeight()) + primaryStage.getHeight() - scene.getHeight()));
+            limitWindowSize(primaryStage, this.view.smallestSize(), screen);
         }
         root.requestFocus();
+    }
+
+    /// Keeps the window large enough for the smallest size of the view, but never larger than the screen. The window
+    /// must be shown: only then the size of its frame is known.
+    private static void limitWindowSize(final Stage stage, final Dimension2D smallestView, final Rectangle2D screen) {
+        final var scene = stage.getScene();
+        final var frameWidth = stage.getWidth() - scene.getWidth();
+        final var frameHeight = stage.getHeight() - scene.getHeight();
+        stage.setMinWidth(Math.min(screen.getWidth(),
+                Math.max(MIN_VIEW_WIDTH, smallestView.getWidth()) + frameWidth));
+        stage.setMinHeight(Math.min(screen.getHeight(),
+                Math.max(MIN_VIEW_HEIGHT, smallestView.getHeight()) + frameHeight));
     }
 
     @Override

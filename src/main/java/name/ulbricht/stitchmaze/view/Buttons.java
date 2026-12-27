@@ -2,7 +2,9 @@ package name.ulbricht.stitchmaze.view;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Label;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
@@ -11,11 +13,12 @@ import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 
-/// The framed buttons of the game, large enough for a finger. Must be used on the JavaFX thread.
+/// The buttons of the game, framed ones and crocheted pictures, large enough for a finger. Must be used on
+/// the JavaFX thread.
 final class Buttons {
 
     /// How much a button grows under the mouse.
-    static final double HOVER_SCALE = 1.08;
+    private static final double HOVER_SCALE = 1.08;
     /// The color of the texts and signs on the buttons.
     static final Color COLOR = Color.rgb(255, 200, 80);
 
@@ -34,11 +37,26 @@ final class Buttons {
     static void make(final HBox panel, final Runnable action) {
         panel.setPadding(new Insets(6, 10, 6, 10));
         StatusBar.frame(panel);
-        panel.hoverProperty().subscribe(hover -> {
-            panel.setScaleX(hover ? HOVER_SCALE : 1);
-            panel.setScaleY(hover ? HOVER_SCALE : 1);
+        react(panel, action);
+    }
+
+    /// Makes a crocheted picture a key: a little larger under the mouse, and running an action when clicked.
+    ///
+    /// @param picture the picture
+    /// @param action  what a click does
+    /// @return the picture
+    static ImageView key(final ImageView picture, final Runnable action) {
+        picture.setPickOnBounds(true);
+        react(picture, action);
+        return picture;
+    }
+
+    private static void react(final Node button, final Runnable action) {
+        button.hoverProperty().subscribe(hover -> {
+            button.setScaleX(hover ? HOVER_SCALE : 1);
+            button.setScaleY(hover ? HOVER_SCALE : 1);
         });
-        panel.setOnMouseClicked(_ -> action.run());
+        button.setOnMouseClicked(_ -> action.run());
     }
 
     /// Creates a button with a text.

@@ -23,7 +23,7 @@ final class HeldTorch extends Group {
     /// How much of each change of the light the flame takes on, per frame.
     private static final double CALMNESS = 0.06;
 
-    private final ImageView flame = new ImageView(SpriteArt.figure("torch-flame"));
+    private final ImageView flame = SpriteArt.view("torch-flame", HEIGHT);
     private final Scale size = new Scale();
     private final ColorAdjust shine = new ColorAdjust();
     private final DropShadow glow = new DropShadow(50, GLOW);
@@ -34,11 +34,7 @@ final class HeldTorch extends Group {
     ///
     /// @param brightness how bright the flame is at the moment, from 1 down to about 0.7
     HeldTorch(final ObservableDoubleValue brightness) {
-        final var handle = new ImageView(SpriteArt.figure("torch"));
-        handle.setPreserveRatio(true);
-        handle.setFitHeight(HEIGHT);
-        this.flame.setPreserveRatio(true);
-        this.flame.setFitHeight(HEIGHT);
+        final var handle = SpriteArt.view("torch", HEIGHT);
         this.size.setPivotX(handle.getBoundsInLocal().getWidth() / 2);
         this.size.setPivotY(HEIGHT * FLAME_BASE);
         this.flame.getTransforms().setAll(this.size);

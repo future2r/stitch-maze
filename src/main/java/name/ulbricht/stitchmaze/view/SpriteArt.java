@@ -2,10 +2,14 @@ package name.ulbricht.stitchmaze.view;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.URL;
 
+import javafx.scene.Cursor;
+import javafx.scene.ImageCursor;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.image.WritableImage;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
@@ -32,6 +36,10 @@ final class SpriteArt {
     /// The light at the entrance.
     static final Color DAYLIGHT = Color.rgb(200, 230, 255);
 
+    /// The point of the crocheted mouse pointer that clicks, in pixels of its picture.
+    private static final double CURSOR_TIP_X = 4;
+    private static final double CURSOR_TIP_Y = 2;
+
     private SpriteArt() {
     }
 
@@ -42,15 +50,47 @@ final class SpriteArt {
     /// @return the picture
     /// @throws IllegalStateException if there is no such picture
     static Image figure(final String name) {
-        final var resource = SpriteArt.class.getResource("/name/ulbricht/stitchmaze/sprites/" + name + ".png");
-        if (resource == null) {
-            throw new IllegalStateException("Missing sprite " + name);
-        }
+        final var resource = resource(name);
         try (var stream = resource.openStream()) {
             return new Image(stream);
         } catch (final IOException e) {
             throw new UncheckedIOException("Cannot read sprite " + name, e);
         }
+    }
+
+    private static URL resource(final String name) {
+        final var resource = SpriteArt.class.getResource("/name/ulbricht/stitchmaze/sprites/" + name + ".png");
+        if (resource == null) {
+            throw new IllegalStateException("Missing sprite " + name);
+        }
+        return resource;
+    }
+
+    /// Loads a picture to be shown undistorted at a height.
+    ///
+    /// @param name   the name of the picture, as for [#figure(String)]
+    /// @param height the height in pixels
+    /// @return the view of the picture
+    static ImageView view(final String name, final double height) {
+        final var view = new ImageView(figure(name));
+        view.setPreserveRatio(true);
+        view.setFitHeight(height);
+        return view;
+    }
+
+    /// Returns the crocheted mouse pointer, in the size the system shows pointers best, with its tip as hot spot.
+    ///
+    /// @return the pointer, or the default one if the system shows no pictures
+    static Cursor cursor() {
+        final var picture = figure("cursor");
+        final var best = ImageCursor.getBestSize(picture.getWidth(), picture.getHeight());
+        if (best.getHeight() <= 0) {
+            return Cursor.DEFAULT;
+        }
+        final var scale = Math.min(best.getWidth() / picture.getWidth(), best.getHeight() / picture.getHeight());
+        final var scaled = new Image(resource("cursor").toExternalForm(),
+                picture.getWidth() * scale, picture.getHeight() * scale, true, true);
+        return new ImageCursor(scaled, CURSOR_TIP_X * scale, CURSOR_TIP_Y * scale);
     }
 
     /// Draws the entrance: a shaft of pale daylight falling onto the floor, which marks the way out.

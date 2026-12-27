@@ -1,8 +1,8 @@
 package name.ulbricht.stitchmaze.model;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Random;
 
 /// Creates random mazes from a seed: the same seed and size always give the same maze.
@@ -19,7 +19,24 @@ public final class MazeGenerator {
     /// The share of the remaining inner walls that [#generate(int, int, long)] removes.
     public static final double DEFAULT_LOOP_SHARE = 0.08;
 
-    private MazeGenerator() {
+    /// The room of the entrance, counted in rooms.
+    private static final Position FIRST_ROOM = new Position(0, 0);
+
+    private final int columns;
+    private final int rows;
+    private final int width;
+    private final int height;
+    private final boolean[] walls;
+    private final Random random;
+
+    private MazeGenerator(final int columns, final int rows, final long seed) {
+        this.columns = columns;
+        this.rows = rows;
+        this.width = 2 * columns + 1;
+        this.height = 2 * rows + 1;
+        this.walls = new boolean[this.width * this.height];
+        Arrays.fill(this.walls, true);
+        this.random = new Random(seed);
     }
 
     /// Creates a maze with the default share of loops.
@@ -47,61 +64,60 @@ public final class MazeGenerator {
         if (!(loopShare >= 0 && loopShare <= 1)) {
             throw new IllegalArgumentException("Loop share out of range: " + loopShare);
         }
-        final var width = 2 * columns + 1;
-        final var height = 2 * rows + 1;
-        final var walls = new boolean[width * height];
-        Arrays.fill(walls, true);
-        final var random = new Random(seed);
-
-        connectRooms(walls, width, columns, rows, random);
-        addLoops(walls, width, height, random, loopShare);
-        return new Maze(width, height, walls, new Position(1, 1));
+        final var generator = new MazeGenerator(columns, rows, seed);
+        generator.connectRooms();
+        generator.addLoops(loopShare);
+        return new Maze(generator.width, generator.height, generator.walls, blockOf(FIRST_ROOM));
     }
 
-    private static void connectRooms(final boolean[] walls, final int width, final int columns, final int rows,
-            final Random random) {
-        final var visited = new boolean[columns * rows];
-        final var path = new ArrayDeque<Integer>();
-        final var choices = new ArrayList<Direction>(Direction.values().length);
-        visited[0] = true;
-        walls[width + 1] = false;
-        path.push(0);
+    /// Goes from room to room, each time through a wall into a room not visited yet, and back when there is none.
+    private void connectRooms() {
+        final var visited = new HashSet<Position>();
+        final var path = new ArrayDeque<Position>();
+        visited.add(FIRST_ROOM);
+        open(blockOf(FIRST_ROOM));
+        path.push(FIRST_ROOM);
         while (!path.isEmpty()) {
-            final int room = path.peek();
-            final var column = room % columns;
-            final var row = room / columns;
-            choices.clear();
-            for (final var direction : Direction.values()) {
-                final var nextColumn = column + direction.dx();
-                final var nextRow = row + direction.dy();
-                if (nextColumn >= 0 && nextRow >= 0 && nextColumn < columns && nextRow < rows
-                        && !visited[nextRow * columns + nextColumn]) {
-                    choices.add(direction);
-                }
-            }
+            final var room = path.peek();
+            final var choices = Arrays.stream(Direction.values())
+                    .filter(direction -> isRoom(room.neighbor(direction))
+                            && !visited.contains(room.neighbor(direction)))
+                    .toList();
             if (choices.isEmpty()) {
                 path.pop();
             } else {
-                final var direction = choices.get(random.nextInt(choices.size()));
-                final var nextColumn = column + direction.dx();
-                final var nextRow = row + direction.dy();
-                visited[nextRow * columns + nextColumn] = true;
-                walls[(2 * row + 1 + direction.dy()) * width + 2 * column + 1 + direction.dx()] = false;
-                walls[(2 * nextRow + 1) * width + 2 * nextColumn + 1] = false;
-                path.push(nextRow * columns + nextColumn);
+                final var direction = choices.get(this.random.nextInt(choices.size()));
+                final var next = room.neighbor(direction);
+                visited.add(next);
+                open(blockOf(room).neighbor(direction));
+                open(blockOf(next));
+                path.push(next);
             }
         }
     }
 
-    private static void addLoops(final boolean[] walls, final int width, final int height, final Random random,
-            final double loopShare) {
+    private void addLoops(final double loopShare) {
         // The walls between two rooms lie where exactly one coordinate is even, away from the outer wall.
-        for (var y = 1; y < height - 1; y++) {
-            for (var x = 1; x < width - 1; x++) {
-                if ((x + y) % 2 == 1 && walls[y * width + x] && random.nextDouble() < loopShare) {
-                    walls[y * width + x] = false;
+        for (var y = 1; y < this.height - 1; y++) {
+            for (var x = 1; x < this.width - 1; x++) {
+                if ((x + y) % 2 == 1 && this.walls[y * this.width + x] && this.random.nextDouble() < loopShare) {
+                    open(new Position(x, y));
                 }
             }
         }
+    }
+
+    /// Tells whether a position, counted in rooms, lies in the maze.
+    private boolean isRoom(final Position room) {
+        return room.x() >= 0 && room.y() >= 0 && room.x() < this.columns && room.y() < this.rows;
+    }
+
+    /// Returns the block of a room, whose position is counted in rooms.
+    private static Position blockOf(final Position room) {
+        return new Position(2 * room.x() + 1, 2 * room.y() + 1);
+    }
+
+    private void open(final Position block) {
+        this.walls[block.y() * this.width + block.x()] = false;
     }
 }

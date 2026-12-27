@@ -1,6 +1,8 @@
 package name.ulbricht.stitchmaze.model;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 
 /// An immutable maze on a grid of blocks, each a wall or a passage. Everything outside the grid counts as wall.
@@ -112,6 +114,21 @@ public final class Maze {
     /// @return whether the block is a wall
     public boolean isWall(final Position position) {
         return isWall(position.x(), position.y());
+    }
+
+    /// Returns all passage blocks.
+    ///
+    /// @return the blocks that are not walls, row by row
+    public List<Position> passages() {
+        final var passages = new ArrayList<Position>();
+        for (var y = 0; y < this.height; y++) {
+            for (var x = 0; x < this.width; x++) {
+                if (!isWall(x, y)) {
+                    passages.add(new Position(x, y));
+                }
+            }
+        }
+        return passages;
     }
 
     /// Returns the number of passage blocks.

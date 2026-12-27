@@ -20,6 +20,16 @@ import javafx.util.Duration;
 /// Must be used on the JavaFX thread.
 final class Hands extends StackPane {
 
+    /// What the player carries besides the torch.
+    enum Load {
+        /// Only the torch.
+        NOTHING,
+        /// A blade.
+        BLADE,
+        /// The hoard.
+        HOARD
+    }
+
     private static final double BLADE_HEIGHT = 300;
     /// The blade is held upside down and leans to the left.
     private static final double BLADE_ANGLE = 155;
@@ -33,14 +43,13 @@ final class Hands extends StackPane {
     private static final double SWING = -70;
 
     private final HeldTorch torch;
-    private final ImageView blade = new ImageView(SpriteArt.figure("blade"));
-    private final ImageView hoard = new ImageView(SpriteArt.figure("hoard"));
+    private final ImageView blade = SpriteArt.view("blade", BLADE_HEIGHT);
+    private final ImageView hoard = SpriteArt.view("hoard", HOARD_HEIGHT);
     /// From 0 to 1 and back during a step.
     private final DoubleProperty bob = new SimpleDoubleProperty();
     private final Timeline steps = new Timeline();
     private Timeline strike;
-    private boolean carriesBlade;
-    private boolean carriesHoard;
+    private Load load = Load.NOTHING;
     private boolean overview;
 
     /// Creates the hands, with the torch only.
@@ -56,8 +65,6 @@ final class Hands extends StackPane {
         StackPane.setAlignment(this.torch, Pos.BOTTOM_LEFT);
         StackPane.setMargin(this.torch, new Insets(0, 0, 0, 70));
 
-        this.blade.setPreserveRatio(true);
-        this.blade.setFitHeight(BLADE_HEIGHT);
         this.blade.setRotate(BLADE_ANGLE);
         this.blade.setEffect(new DropShadow(18, Color.BLACK));
         // the hilt reaches below the edge of the window, as if held from below; the right hand dips a little later
@@ -65,8 +72,6 @@ final class Hands extends StackPane {
         this.blade.translateYProperty().bind(this.bob.multiply(BOB * 0.8).add(BLADE_HEIGHT * 0.3));
         StackPane.setAlignment(this.blade, Pos.BOTTOM_RIGHT);
 
-        this.hoard.setPreserveRatio(true);
-        this.hoard.setFitHeight(HOARD_HEIGHT);
         this.hoard.setEffect(new DropShadow(18, Color.BLACK));
         this.hoard.translateYProperty().bind(this.bob.multiply(BOB * 0.8).add(HOARD_HEIGHT * 0.25));
         StackPane.setAlignment(this.hoard, Pos.BOTTOM_RIGHT);
@@ -82,11 +87,9 @@ final class Hands extends StackPane {
 
     /// Shows what the player carries.
     ///
-    /// @param blade whether the player carries a blade
-    /// @param hoard whether the player carries the hoard
-    void carry(final boolean blade, final boolean hoard) {
-        this.carriesBlade = blade;
-        this.carriesHoard = hoard;
+    /// @param carried what the player carries besides the torch
+    void carry(final Load carried) {
+        this.load = carried;
         showCarried();
     }
 
@@ -109,8 +112,8 @@ final class Hands extends StackPane {
     private void showCarried() {
         this.torch.setVisible(!this.overview);
         // a striking blade stays until the strike is over
-        this.blade.setVisible(!this.overview && (this.carriesBlade || this.strike != null));
-        this.hoard.setVisible(!this.overview && this.carriesHoard);
+        this.blade.setVisible(!this.overview && (this.load == Load.BLADE || this.strike != null));
+        this.hoard.setVisible(!this.overview && this.load == Load.HOARD);
     }
 
     /// Sets how far the torch has burnt down.

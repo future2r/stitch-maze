@@ -7,7 +7,6 @@ import java.util.function.Consumer;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
-import javafx.scene.image.ImageView;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.BackgroundFill;
 import javafx.scene.layout.CornerRadii;
@@ -36,9 +35,7 @@ final class NewMazePanel extends StackPane {
     ///
     /// @param chosen told the difficulty the player chooses
     NewMazePanel(final Consumer<Difficulty> chosen) {
-        final var picture = new ImageView(SpriteArt.figure("new-maze"));
-        picture.setPreserveRatio(true);
-        picture.setFitHeight(PICTURE_HEIGHT);
+        final var picture = SpriteArt.view("new-maze", PICTURE_HEIGHT);
         final var title = new Label(Messages.format("help.new"));
         title.setTextFill(TITLE);
         title.setFont(Font.font(null, FontWeight.BOLD, 26));

@@ -53,25 +53,7 @@ class GameViewSnapshot {
         final var result = new CompletableFuture<BufferedImage>();
         Platform.runLater(() -> {
             try {
-                final var view = new GameView(Long.getLong("snapshot.seed", SEED));
-                final var scene = new Scene(view, WIDTH, HEIGHT);
-                view.applyCss();
-                view.layout();
-                for (final var move : System.getProperty("snapshot.moves", "").toCharArray()) {
-                    switch (move) {
-                        case 'H' -> approach(view, view.game().hoard(), 2);
-                        case 'E' -> approach(view, view.game().maze().entrance(), 2);
-                        case 'P' -> visitPrisoner(view);
-                        case 'C' -> approach(view, nearest(view, view.game().creatures().stream()
-                                .filter(creature -> !creature.wanders()).map(Creature::position).toList()), 2);
-                        case 'B' -> approach(view, nearest(view, List.copyOf(view.game().blades())), 2);
-                        case 'O' -> view.overviewInstantly();
-                        case 'I' -> view.toggleHelp();
-                        case 'N' -> view.toggleNewMazePanel();
-                        default -> view.walkInstantly(move);
-                    }
-                }
-                result.complete(toBufferedImage(scene.snapshot(null)));
+                result.complete(render());
             } catch (final RuntimeException | Error e) {
                 result.completeExceptionally(e);
             }
@@ -79,6 +61,38 @@ class GameViewSnapshot {
         final var file = new File(System.getProperty("snapshot"));
         ImageIO.write(result.get(30, TimeUnit.SECONDS), "png", file);
         Platform.exit();
+    }
+
+    private static BufferedImage render() {
+        final var view = new GameView(Long.getLong("snapshot.seed", SEED));
+        final var scene = new Scene(view, WIDTH, HEIGHT);
+        view.applyCss();
+        view.layout();
+        for (final var move : System.getProperty("snapshot.moves", "").toCharArray()) {
+            perform(view, move);
+        }
+        return toBufferedImage(scene.snapshot(null));
+    }
+
+    private static void perform(final GameView view, final char move) {
+        switch (move) {
+            case 'H' -> approach(view, view.game().hoard(), 2);
+            case 'E' -> approach(view, view.game().maze().entrance(), 2);
+            case 'P' -> visitPrisoner(view);
+            case 'C' -> approach(view, nearest(view, waitingCreatures(view)), 2);
+            case 'B' -> approach(view, nearest(view, List.copyOf(view.game().blades())), 2);
+            case 'O' -> view.overviewInstantly();
+            case 'I' -> view.toggleHelp();
+            case 'N' -> view.toggleNewMazePanel();
+            default -> view.walkInstantly(move);
+        }
+    }
+
+    private static List<Position> waitingCreatures(final GameView view) {
+        return view.game().creatures().stream()
+                .filter(creature -> !creature.wanders())
+                .map(Creature::position)
+                .toList();
     }
 
     /// Walks along the shortest way towards a block until it lies a number of blocks ahead, facing it.

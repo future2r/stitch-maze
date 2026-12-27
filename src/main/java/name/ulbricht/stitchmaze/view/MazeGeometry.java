@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
-import java.util.function.Consumer;
 
 import name.ulbricht.stitchmaze.model.Direction;
 import name.ulbricht.stitchmaze.model.Maze;
@@ -78,7 +77,7 @@ final class MazeGeometry {
     static List<Quad> walls(final Maze maze, final Collection<Prisoner> prisoners) {
         final var niches = new HashSet<>(prisoners);
         final var quads = new ArrayList<Quad>();
-        forEachPassage(maze, position -> {
+        for (final var position : maze.passages()) {
             for (final var direction : Direction.values()) {
                 if (maze.isWall(position.neighbor(direction))) {
                     final var face = new Face(position, direction);
@@ -89,7 +88,7 @@ final class MazeGeometry {
                     }
                 }
             }
-        });
+        }
         return quads;
     }
 
@@ -112,7 +111,7 @@ final class MazeGeometry {
         for (var y = 0; y < maze.height(); y++) {
             for (var x = 0; x < maze.width(); x++) {
                 if (maze.isWall(x, y)) {
-                    quads.add(horizontal(new Position(x, y), -WALL_HEIGHT, -1));
+                    quads.add(facingUp(new Position(x, y), -WALL_HEIGHT));
                 }
             }
         }
@@ -150,7 +149,7 @@ final class MazeGeometry {
     /// @return the rectangles
     static List<Quad> floors(final Maze maze) {
         final var quads = new ArrayList<Quad>();
-        forEachPassage(maze, position -> quads.add(horizontal(position, 0, -1)));
+        maze.passages().forEach(position -> quads.add(facingUp(position, 0)));
         return quads;
     }
 
@@ -160,18 +159,8 @@ final class MazeGeometry {
     /// @return the rectangles
     static List<Quad> ceilings(final Maze maze) {
         final var quads = new ArrayList<Quad>();
-        forEachPassage(maze, position -> quads.add(horizontal(position, -WALL_HEIGHT, 1)));
+        maze.passages().forEach(position -> quads.add(facingDown(position, -WALL_HEIGHT)));
         return quads;
-    }
-
-    private static void forEachPassage(final Maze maze, final Consumer<Position> action) {
-        for (var y = 0; y < maze.height(); y++) {
-            for (var x = 0; x < maze.width(); x++) {
-                if (!maze.isWall(x, y)) {
-                    action.accept(new Position(x, y));
-                }
-            }
-        }
     }
 
     /// The face of the wall next to a passage, seen from the passage while looking in the direction, with
@@ -207,12 +196,12 @@ final class MazeGeometry {
         }
 
         /// A part of the face, or of the back of a niche, facing the passage.
-        Quad front(final float along0, final float along1, final float up0, final float up1, final float depth) {
+        Quad front(final float left, final float right, final float bottom, final float top, final float depth) {
             return new Quad(corners(
-                    point(along0, up0, depth), point(along1, up0, depth),
-                    point(along1, up1, depth), point(along0, up1, depth)),
+                    point(left, bottom, depth), point(right, bottom, depth),
+                    point(right, top, depth), point(left, top, depth)),
                     new float[] {0 - this.outX, 0, 0 - this.outZ},
-                    new float[] {along0, 1 - up0, along1, 1 - up0, along1, 1 - up1, along0, 1 - up1});
+                    new float[] {left, 1 - bottom, right, 1 - bottom, right, 1 - top, left, 1 - top});
         }
 
         void addNiche(final List<Quad> quads) {
@@ -236,22 +225,22 @@ final class MazeGeometry {
         }
 
         /// A side of a niche at `along`, facing to the right (`sign` 1) or to the left (-1).
-        private Quad side(final float along, final float up0, final float up1, final float depth, final int sign) {
+        private Quad side(final float along, final float bottom, final float top, final float depth, final int sign) {
             return new Quad(corners(
-                    point(along, up0, depth), point(along, up0, 0),
-                    point(along, up1, 0), point(along, up1, depth)),
+                    point(along, bottom, depth), point(along, bottom, 0),
+                    point(along, top, 0), point(along, top, depth)),
                     new float[] {0 + this.rightX * sign, 0, 0 + this.rightZ * sign},
-                    new float[] {0, 1 - up0, depth, 1 - up0, depth, 1 - up1, 0, 1 - up1});
+                    new float[] {0, 1 - bottom, depth, 1 - bottom, depth, 1 - top, 0, 1 - top});
         }
 
         /// The bottom or the top of a niche at `up`, facing up (`normalY` -1) or down (1).
-        private Quad flat(final float up, final float along0, final float along1, final float depth,
+        private Quad flat(final float up, final float left, final float right, final float depth,
                 final float normalY) {
             return new Quad(corners(
-                    point(along0, up, depth), point(along1, up, depth),
-                    point(along1, up, 0), point(along0, up, 0)),
+                    point(left, up, depth), point(right, up, depth),
+                    point(right, up, 0), point(left, up, 0)),
                     new float[] {0, normalY, 0},
-                    new float[] {along0, 0, along1, 0, along1, depth, along0, depth});
+                    new float[] {left, 0, right, 0, right, depth, left, depth});
         }
 
         private static float[] corners(final float[]... points) {
@@ -263,19 +252,23 @@ final class MazeGeometry {
         }
     }
 
-    /// A floor or ceiling square at a height; `normalY` is -1 for up (floor) and 1 for down (ceiling).
-    private static Quad horizontal(final Position position, final float y, final float normalY) {
+    /// A floor or a top of a wall at a height, seen from above with north at the top.
+    private static Quad facingUp(final Position position, final float y) {
         final var west = (float) position.x();
         final var east = west + 1;
         final var north = (float) -position.y();
         final var south = north - 1;
-        if (normalY < 0) {
-            // the floor, seen from above with north at the top
-            return new Quad(new float[] {west, y, south, east, y, south, east, y, north, west, y, north},
-                    new float[] {0, normalY, 0});
-        }
-        // the ceiling, seen from below with north at the bottom
+        return new Quad(new float[] {west, y, south, east, y, south, east, y, north, west, y, north},
+                new float[] {0, -1, 0});
+    }
+
+    /// A ceiling at a height, seen from below with north at the bottom.
+    private static Quad facingDown(final Position position, final float y) {
+        final var west = (float) position.x();
+        final var east = west + 1;
+        final var north = (float) -position.y();
+        final var south = north - 1;
         return new Quad(new float[] {west, y, north, east, y, north, east, y, south, west, y, south},
-                new float[] {0, normalY, 0});
+                new float[] {0, 1, 0});
     }
 }

@@ -1,10 +1,12 @@
 package name.ulbricht.stitchmaze.sound;
 
 import java.io.IOException;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
 import javax.sound.sampled.AudioSystem;
@@ -40,25 +42,27 @@ public final class SoundPlayer {
         final var opened = new ArrayList<Clip>();
         try {
             for (final var sound : Sound.values()) {
-                final var variants = new Clip[sound.variants()];
-                for (var variant = 0; variant < variants.length; variant++) {
-                    try (var stream = AudioSystem.getAudioInputStream(sound.resource(variant))) {
-                        variants[variant] = AudioSystem.getClip();
-                        opened.add(variants[variant]);
-                        variants[variant].open(stream);
-                    }
+                final var variants = new ArrayList<Clip>();
+                for (var variant = 0; variant < sound.variants(); variant++) {
+                    variants.add(openClip(sound.resource(variant), opened));
                 }
-                clips.put(sound, List.of(variants));
+                clips.put(sound, variants);
             }
-            final var music = AudioSystem.getClip();
-            opened.add(music);
-            try (var stream = AudioSystem.getAudioInputStream(SoundPlayer.class.getResource(MUSIC))) {
-                music.open(stream);
-            }
-            return new SoundPlayer(clips, music);
+            return new SoundPlayer(clips, openClip(SoundPlayer.class.getResource(MUSIC), opened));
         } catch (LineUnavailableException | UnsupportedAudioFileException | IOException | RuntimeException _) {
             opened.forEach(Clip::close);
             return silent();
+        }
+    }
+
+    /// Reads a WAV file into a clip, which is added to the opened ones even if reading fails.
+    private static Clip openClip(final URL resource, final List<Clip> opened)
+            throws LineUnavailableException, UnsupportedAudioFileException, IOException {
+        try (var stream = AudioSystem.getAudioInputStream(resource)) {
+            final var clip = AudioSystem.getClip();
+            opened.add(clip);
+            clip.open(stream);
+            return clip;
         }
     }
 
@@ -90,22 +94,19 @@ public final class SoundPlayer {
         stopLoop();
         this.loop = sound;
         if (!this.muted) {
-            final var variants = this.clips.get(sound);
-            if (variants != null) {
-                variants.getFirst().loop(Clip.LOOP_CONTINUOUSLY);
-            }
+            loopClip().ifPresent(clip -> clip.loop(Clip.LOOP_CONTINUOUSLY));
         }
     }
 
     /// Stops the sound played in a loop.
     public void stopLoop() {
-        if (this.loop != null) {
-            final var variants = this.clips.get(this.loop);
-            if (variants != null) {
-                variants.getFirst().stop();
-            }
-            this.loop = null;
-        }
+        loopClip().ifPresent(Clip::stop);
+        this.loop = null;
+    }
+
+    /// Returns the clip of the sound played in a loop, if there is one and the player is not silent.
+    private Optional<Clip> loopClip() {
+        return Optional.ofNullable(this.loop).map(this.clips::get).map(List::getFirst);
     }
 
     /// Tells whether the player is muted.
@@ -152,16 +153,13 @@ public final class SoundPlayer {
             return;
         }
         this.muted = mute;
-        if (this.loop != null) {
-            final var variants = this.clips.get(this.loop);
-            if (variants != null) {
-                if (mute) {
-                    variants.getFirst().stop();
-                } else {
-                    variants.getFirst().loop(Clip.LOOP_CONTINUOUSLY);
-                }
+        loopClip().ifPresent(clip -> {
+            if (mute) {
+                clip.stop();
+            } else {
+                clip.loop(Clip.LOOP_CONTINUOUSLY);
             }
-        }
+        });
     }
 
     /// Stops all sounds and releases the sound device.
@@ -172,5 +170,4 @@ public final class SoundPlayer {
         }
         this.clips.values().forEach(list -> list.forEach(Clip::close));
     }
-
 }

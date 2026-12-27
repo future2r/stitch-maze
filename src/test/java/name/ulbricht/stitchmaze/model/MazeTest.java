@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class MazeTest {
@@ -23,6 +25,17 @@ class MazeTest {
         assertFalse(maze.isWall(3, 2));
         assertTrue(maze.isWall(2, 2));
         assertEquals(4, maze.passageCount());
+    }
+
+    @Test
+    void listsThePassagesRowByRow() {
+        final var maze = Maze.parse(
+                "#####",
+                "#E..#",
+                "#.#.#",
+                "#####");
+        assertEquals(List.of(new Position(1, 1), new Position(2, 1), new Position(3, 1),
+                new Position(1, 2), new Position(3, 2)), maze.passages());
     }
 
     @Test

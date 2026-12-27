@@ -22,6 +22,19 @@ class GameTest {
             "#E...#",
             "######");
 
+    private static final Maze CORRIDOR = Maze.parse(
+            "#######",
+            "#E....#",
+            "#######");
+
+    private static final Maze JUNCTION = Maze.parse(
+            "#########",
+            "#E.....##",
+            "#####.###",
+            "#####.###",
+            "#########");
+
+    /// Where the hoard lies in [#MAZE].
     private static final Position HOARD = new Position(3, 1);
 
     @Test
@@ -105,18 +118,22 @@ class GameTest {
     }
 
     @Test
-    void anOverviewCostsAShareOfTheMovesButNeverTheLast() {
+    void anOverviewCostsAShareOfTheMoves() {
         final var game = new Game(MAZE, HOARD, 100, List.of());
         assertEquals(5, game.overviewCost());
         game.overview();
         assertEquals(95, game.movesLeft());
-        final var poor = new Game(MAZE, HOARD, 20, List.of());
-        assertEquals(1, poor.overviewCost());
+    }
+
+    @Test
+    void anOverviewNeverTakesTheLastMove() {
+        final var game = new Game(MAZE, HOARD, 20, List.of());
+        assertEquals(1, game.overviewCost());
         for (var step = 0; step < 19; step++) {
-            poor.step(step % 2 == 0 ? new Position(2, 1) : MAZE.entrance());
+            game.step(step % 2 == 0 ? new Position(2, 1) : MAZE.entrance());
         }
-        assertFalse(poor.canOverview());
-        assertThrows(IllegalStateException.class, poor::overview);
+        assertFalse(game.canOverview());
+        assertThrows(IllegalStateException.class, game::overview);
     }
 
     @Test
@@ -140,11 +157,6 @@ class GameTest {
         assertEquals(prisoners, new Game(maze, 4711, Difficulty.NORMAL).prisoners());
     }
 
-    private static final Maze CORRIDOR = Maze.parse(
-            "#######",
-            "#E....#",
-            "#######");
-
     @Test
     void aBladeWinsAFightForSureAndBreaks() {
         final var creature = new Creature(0, new Position(4, 1), false);
@@ -161,20 +173,24 @@ class GameTest {
     }
 
     @Test
-    void withoutABladeChanceDecidesTheFight() {
+    void withoutABladeALuckyPlayerWinsTheFight() {
         final var creature = new Creature(0, new Position(2, 1), false);
-        final var lucky = new Game(CORRIDOR, new Position(5, 1), 20, List.of(), List.of(creature), Set.of(),
+        final var game = new Game(CORRIDOR, new Position(5, 1), 20, List.of(), List.of(creature), Set.of(),
                 new FixedRandom(Game.FIGHT_WIN_CHANCE / 2));
-        assertEquals(List.of(Game.Event.FIGHT_WON), lucky.step(new Position(2, 1)));
-        assertTrue(lucky.creatures().isEmpty());
+        assertEquals(List.of(Game.Event.FIGHT_WON), game.step(new Position(2, 1)));
+        assertTrue(game.creatures().isEmpty());
+    }
 
-        final var unlucky = new Game(CORRIDOR, new Position(5, 1), 20, List.of(), List.of(creature), Set.of(),
+    @Test
+    void withoutABladeAnUnluckyPlayerIsDefeated() {
+        final var creature = new Creature(0, new Position(2, 1), false);
+        final var game = new Game(CORRIDOR, new Position(5, 1), 20, List.of(), List.of(creature), Set.of(),
                 new FixedRandom(Game.FIGHT_WIN_CHANCE));
-        assertEquals(List.of(Game.Event.FIGHT_LOST), unlucky.step(new Position(2, 1)));
-        assertEquals(Game.State.DEFEATED, unlucky.state());
-        assertTrue(unlucky.isOver());
-        assertEquals(List.of(creature), unlucky.creatures());
-        assertThrows(IllegalStateException.class, () -> unlucky.step(MAZE.entrance()));
+        assertEquals(List.of(Game.Event.FIGHT_LOST), game.step(new Position(2, 1)));
+        assertEquals(Game.State.DEFEATED, game.state());
+        assertTrue(game.isOver());
+        assertEquals(List.of(creature), game.creatures());
+        assertThrows(IllegalStateException.class, () -> game.step(MAZE.entrance()));
     }
 
     @Test
@@ -205,13 +221,6 @@ class GameTest {
         assertEquals(Distances.UNREACHABLE, game.nearestCreature());
     }
 
-    private static final Maze JUNCTION = Maze.parse(
-            "#########",
-            "#E.....##",
-            "#####.###",
-            "#####.###",
-            "#########");
-
     @ParameterizedTest
     @CsvSource({"3, 4", "0, 6"})
     void aCreatureThatScentsThePlayerComesForIt(final int scentDistance, final int column) {
@@ -237,13 +246,17 @@ class GameTest {
     }
 
     @Test
-    void noBladeWithTheHoardOrForTheLastMove() {
-        final var hoard = new Game(CORRIDOR, new Position(2, 1), 20, List.of());
-        hoard.step(new Position(2, 1));
-        assertFalse(hoard.canBuyBlade());
-        final var last = new Game(CORRIDOR, new Position(5, 1), 2, List.of());
-        last.step(new Position(2, 1));
-        assertFalse(last.canBuyBlade());
+    void noBladeCanBeBoughtWithTheHoard() {
+        final var game = new Game(CORRIDOR, new Position(2, 1), 20, List.of());
+        game.step(new Position(2, 1));
+        assertFalse(game.canBuyBlade());
+    }
+
+    @Test
+    void noBladeCanBeBoughtForTheLastMove() {
+        final var game = new Game(CORRIDOR, new Position(5, 1), 2, List.of());
+        game.step(new Position(2, 1));
+        assertFalse(game.canBuyBlade());
     }
 
     @Test
@@ -268,7 +281,7 @@ class GameTest {
 
     @ParameterizedTest
     @EnumSource(Difficulty.class)
-    void placesCreaturesAndBladesApartAndAwayFromTheEntrance(final Difficulty difficulty) {
+    void placesCreaturesApartAndAwayFromTheEntrance(final Difficulty difficulty) {
         final var maze = MazeGenerator.generate(12, 12, 4711);
         final var game = new Game(maze, 4711, difficulty);
         final var fromEntrance = Distances.from(maze, maze.entrance());
@@ -286,15 +299,29 @@ class GameTest {
         }
         assertEquals(Math.round(Game.CREATURES * difficulty.wanderingShare()),
                 creatures.stream().filter(Creature::wanders).count());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Difficulty.class)
+    void placesBladesOnPassagesButNotAtTheEntranceOrTheHoard(final Difficulty difficulty) {
+        final var maze = MazeGenerator.generate(12, 12, 4711);
+        final var game = new Game(maze, 4711, difficulty);
         final var blades = game.blades();
         assertEquals(Game.BLADES, blades.size());
         for (final var blade : blades) {
             assertFalse(maze.isWall(blade));
             assertFalse(blade.equals(maze.entrance()) || blade.equals(game.hoard()));
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Difficulty.class)
+    void sameSeedGivesTheSameCreaturesAndBlades(final Difficulty difficulty) {
+        final var maze = MazeGenerator.generate(12, 12, 4711);
+        final var game = new Game(maze, 4711, difficulty);
         final var again = new Game(maze, 4711, difficulty);
-        assertEquals(creatures, again.creatures());
-        assertEquals(blades, again.blades());
+        assertEquals(game.creatures(), again.creatures());
+        assertEquals(game.blades(), again.blades());
     }
 
     /// A random source that always gives the same number, and the first choice.

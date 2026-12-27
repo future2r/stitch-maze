@@ -53,10 +53,10 @@ final class HelpPanel extends StackPane {
         getChildren().setAll(content, this.close);
     }
 
-    /// Fills in the texts of a maze.
+    /// Fills in the texts, one of which names the cost of an overview.
     ///
     /// @param overviewCost the moves an overview costs
-    void show(final int overviewCost) {
+    void setOverviewCost(final int overviewCost) {
         this.keys.getChildren().clear();
         for (var row = 0; row < ENTRIES.size(); row++) {
             final var entry = ENTRIES.get(row);

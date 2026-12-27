@@ -8,13 +8,13 @@ import javafx.scene.LightBase;
 import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.PhongMaterial;
-import javafx.scene.shape.CullFace;
 import javafx.scene.shape.MeshView;
 import javafx.scene.transform.Rotate;
 
 import name.ulbricht.stitchmaze.model.Position;
 
-/// A flat picture standing upright on the floor in the middle of a block, always turned towards the player.
+/// A flat picture standing upright: on the floor in the middle of a block, always turned towards the player, or
+/// wherever the caller places and turns it.
 ///
 /// The camera only ever turns about the vertical axis, so the picture just follows its angle.
 final class Billboard extends Group {
@@ -29,68 +29,74 @@ final class Billboard extends Group {
     private final double width;
     private final double height;
 
-    /// Creates a billboard.
-    ///
-    /// @param picture  the picture, transparent around the motif
-    /// @param glowing  whether the picture shines by itself, like a light, instead of being lit
-    /// @param position the block it stands on
-    /// @param width    the width in blocks
-    /// @param height   the height in blocks
-    /// @param yaw      the angle of the camera, which the billboard follows
-    Billboard(final Image picture, final boolean glowing, final Position position, final double width,
-            final double height, final ObservableDoubleValue yaw) {
-        this(picture, glowing, width, height);
-        setTranslateX(MazeGeometry.centerX(position));
-        setTranslateZ(MazeGeometry.centerZ(position));
-        this.rotation.angleProperty().bind(yaw);
-    }
-
-    /// Creates a picture that stands still: the caller places and turns it.
-    ///
-    /// @param picture the picture, transparent around the motif
-    /// @param glowing whether the picture shines by itself, like a light, instead of being lit
-    /// @param width   the width in blocks
-    /// @param height  the height in blocks
-    Billboard(final Image picture, final boolean glowing, final double width, final double height) {
+    private Billboard(final PhongMaterial material, final double width, final double height) {
         this.width = width;
         this.height = height;
-        getChildren().add(face(picture, glowing, 0));
+        getChildren().add(face(material, 0));
         getTransforms().add(this.rotation);
     }
 
-    /// Lays a second picture of the same size over the first, slightly in front of it, for example parts that
-    /// glow on a picture that is lit.
+    /// Creates a picture that is lit by the lights around it. Its width follows from its height, so that it is shown
+    /// undistorted.
     ///
-    /// @param picture the picture, transparent around the parts
-    /// @param glowing whether the picture shines by itself
-    void addOverlay(final Image picture, final boolean glowing) {
-        getChildren().add(face(picture, glowing, -OVERLAY_DISTANCE));
+    /// @param picture the picture, transparent around the motif
+    /// @param height  the height in blocks
+    /// @return the billboard, to be placed and turned by the caller
+    static Billboard lit(final Image picture, final double height) {
+        return new Billboard(litMaterial(picture), height * picture.getWidth() / picture.getHeight(), height);
     }
 
-    private MeshView face(final Image picture, final boolean glowing, final double depth) {
+    /// Creates a picture that shines by itself, like a light, instead of being lit.
+    ///
+    /// @param picture the picture, transparent around the motif
+    /// @param width   the width in blocks
+    /// @param height  the height in blocks
+    /// @return the billboard, to be placed and turned by the caller
+    static Billboard glowing(final Image picture, final double width, final double height) {
+        return new Billboard(glowingMaterial(picture), width, height);
+    }
+
+    /// Puts the billboard on a block and lets it follow the camera.
+    ///
+    /// @param block the block
+    /// @param yaw   the angle of the camera
+    void standOn(final Position block, final ObservableDoubleValue yaw) {
+        setTranslateX(MazeGeometry.centerX(block));
+        setTranslateZ(MazeGeometry.centerZ(block));
+        this.rotation.angleProperty().bind(yaw);
+    }
+
+    /// Lays the parts that shine by themselves over the picture, slightly in front of it.
+    ///
+    /// @param parts a picture of the same size, transparent around the parts
+    void addGlow(final Image parts) {
+        getChildren().add(face(glowingMaterial(parts), -OVERLAY_DISTANCE));
+    }
+
+    private MeshView face(final PhongMaterial material, final double depth) {
         final var halfWidth = (float) (this.width / 2);
         final var top = (float) -this.height;
         final var z = (float) depth;
         final var quad = new Quad(
                 new float[] {-halfWidth, 0, z, halfWidth, 0, z, halfWidth, top, z, -halfWidth, top, z},
                 new float[] {0, 0, -1});
-        final var view = new MeshView(MazeNode.mesh(List.of(quad)));
-        view.setMaterial(material(picture, glowing));
-        view.setCullFace(CullFace.NONE);
-        return view;
+        return MazeNode.meshView(List.of(quad), material);
     }
 
-    /// Creates the material of a picture with a transparent background.
-    ///
-    /// @param picture the picture
-    /// @param glowing whether it shines by itself, like a light, instead of being lit
-    /// @return the material
-    static PhongMaterial material(final Image picture, final boolean glowing) {
-        final var material = new PhongMaterial(glowing ? Color.BLACK : Color.WHITE);
+    private static PhongMaterial litMaterial(final Image picture) {
+        final var material = new PhongMaterial(Color.WHITE);
         material.setDiffuseMap(picture);
-        if (glowing) {
-            material.setSelfIlluminationMap(picture);
-        }
+        return material;
+    }
+
+    /// Creates the material of a picture that shines by itself, like a light, instead of being lit.
+    ///
+    /// @param picture the picture, transparent around the motif
+    /// @return the material
+    static PhongMaterial glowingMaterial(final Image picture) {
+        final var material = new PhongMaterial(Color.BLACK);
+        material.setDiffuseMap(picture);
+        material.setSelfIlluminationMap(picture);
         return material;
     }
 

@@ -39,7 +39,7 @@ final class Trail extends Group {
         for (var step = FADE_STEPS; step > 0; step--) {
             this.frames.add(step == FADE_STEPS ? arrow : SpriteArt.faded(arrow, (double) step / FADE_STEPS));
         }
-        this.material = Billboard.material(arrow, true);
+        this.material = Billboard.glowingMaterial(arrow);
     }
 
     /// Shows the trail along a way, replacing a trail that still shines.

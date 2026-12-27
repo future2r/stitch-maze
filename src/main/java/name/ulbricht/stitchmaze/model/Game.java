@@ -2,14 +2,12 @@ package name.ulbricht.stitchmaze.model;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
-import java.util.function.Predicate;
 
 /// One game in a maze: the player looks for the hoard and carries it back to the entrance before the moves run
 /// out. Every step costs a move; turning on the spot is free. The player picks up the hoard by stepping onto it.
@@ -99,13 +97,12 @@ public final class Game {
     /// @param seed       the seed that places the prisoners, creatures and blades and decides the fights
     /// @param difficulty how many creatures wander
     public Game(final Maze maze, final long seed, final Difficulty difficulty) {
-        this(maze, Distances.from(maze, maze.entrance()).farthest(), seed, difficulty);
+        this(maze, new Placement(maze, seed), new Random(seed), difficulty);
     }
 
-    private Game(final Maze maze, final Position hoard, final long seed, final Difficulty difficulty) {
-        this(maze, hoard, MOVE_FACTOR * Distances.from(maze, maze.entrance()).to(hoard),
-                placePrisoners(maze, hoard, seed), placeCreatures(maze, hoard, seed, difficulty),
-                placeBlades(maze, hoard, seed), new Random(seed), difficulty.scentDistance());
+    private Game(final Maze maze, final Placement placement, final Random random, final Difficulty difficulty) {
+        this(maze, placement.hoard(), MOVE_FACTOR * placement.stepsToHoard(), placement.prisoners(),
+                placement.creatures(difficulty), placement.blades(), random, difficulty.scentDistance());
     }
 
     /// Starts a game at the entrance with a given hoard, budget and prisoners, without creatures and blades.
@@ -153,23 +150,9 @@ public final class Game {
         if (moveBudget < 1) {
             throw new IllegalArgumentException("No moves");
         }
-        for (final var prisoner : prisoners) {
-            if (maze.isWall(prisoner.front()) || !maze.isWall(prisoner.cell())) {
-                throw new IllegalArgumentException("The prisoner " + prisoner + " is not in a wall by a passage");
-            }
-        }
-        final var occupied = new HashSet<Position>();
-        for (final var creature : creatures) {
-            final var block = creature.position();
-            if (maze.isWall(block) || block.equals(maze.entrance()) || block.equals(hoard) || !occupied.add(block)) {
-                throw new IllegalArgumentException("The creature " + creature + " cannot stand there");
-            }
-        }
-        for (final var blade : blades) {
-            if (maze.isWall(blade)) {
-                throw new IllegalArgumentException("The blade at " + blade + " lies in a wall");
-            }
-        }
+        checkPrisoners(maze, prisoners);
+        checkCreatures(maze, hoard, creatures);
+        checkBlades(maze, blades);
         this.moveBudget = moveBudget;
         this.movesLeft = moveBudget;
         this.prisoners = List.copyOf(prisoners);
@@ -179,90 +162,30 @@ public final class Game {
         this.scentDistance = scentDistance;
         this.position = maze.entrance();
     }
-    /// Chooses niches for the prisoners: in walls inside the maze, next to a passage, apart from each other and
-    /// from the entrance, and not in front of the hoard.
-    private static List<Prisoner> placePrisoners(final Maze maze, final Position hoard, final long seed) {
-        final var candidates = new ArrayList<Prisoner>();
-        for (var y = 0; y < maze.height(); y++) {
-            for (var x = 0; x < maze.width(); x++) {
-                final var front = new Position(x, y);
-                if (maze.isWall(front) || front.equals(hoard)
-                        || front.manhattanDistance(maze.entrance()) < PRISONER_SPACING) {
-                    continue;
-                }
-                for (final var direction : Direction.values()) {
-                    final var cell = front.neighbor(direction);
-                    if (maze.isWall(cell) && cell.x() > 0 && cell.y() > 0 && cell.x() < maze.width() - 1
-                            && cell.y() < maze.height() - 1) {
-                        candidates.add(new Prisoner(front, direction));
-                    }
-                }
+
+    private static void checkPrisoners(final Maze maze, final List<Prisoner> prisoners) {
+        for (final var prisoner : prisoners) {
+            if (maze.isWall(prisoner.front()) || !maze.isWall(prisoner.cell())) {
+                throw new IllegalArgumentException("The prisoner " + prisoner + " is not in a wall by a passage");
             }
         }
-        Collections.shuffle(candidates, new Random(seed));
-        final var chosen = new ArrayList<Prisoner>();
-        for (final var candidate : candidates) {
-            if (chosen.size() == PRISONERS) {
-                break;
-            }
-            if (chosen.stream().allMatch(other ->
-                    other.front().manhattanDistance(candidate.front()) >= PRISONER_SPACING)) {
-                chosen.add(candidate);
-            }
-        }
-        return chosen;
     }
 
-    /// Chooses the blocks of the creatures: passages far enough from the entrance, apart from each other and not
-    /// on the hoard. A share of them, set by the difficulty, wanders.
-    private static List<Creature> placeCreatures(final Maze maze, final Position hoard, final long seed,
-            final Difficulty difficulty) {
-        final var fromEntrance = Distances.from(maze, maze.entrance());
-        final var candidates = passages(maze, block -> !block.equals(hoard)
-                && fromEntrance.to(block) >= CREATURE_SAFE_DISTANCE);
-        final var random = new Random(seed * 31 + 1);
-        final var blocks = spread(candidates, CREATURES, random);
-        final var wandering = (int) Math.round(blocks.size() * difficulty.wanderingShare());
-        final var creatures = new ArrayList<Creature>();
-        for (var index = 0; index < blocks.size(); index++) {
-            creatures.add(new Creature(index, blocks.get(index), index < wandering));
-        }
-        return creatures;
-    }
-
-    /// Chooses the blocks of the blades: passages apart from each other, not at the entrance and not on the
-    /// hoard.
-    private static Set<Position> placeBlades(final Maze maze, final Position hoard, final long seed) {
-        final var candidates = passages(maze, block -> !block.equals(hoard) && !block.equals(maze.entrance()));
-        return new HashSet<>(spread(candidates, BLADES, new Random(seed * 31 + 2)));
-    }
-
-    private static List<Position> passages(final Maze maze, final Predicate<Position> allowed) {
-        final var passages = new ArrayList<Position>();
-        for (var y = 0; y < maze.height(); y++) {
-            for (var x = 0; x < maze.width(); x++) {
-                final var block = new Position(x, y);
-                if (!maze.isWall(block) && allowed.test(block)) {
-                    passages.add(block);
-                }
+    private static void checkCreatures(final Maze maze, final Position hoard, final List<Creature> creatures) {
+        final var taken = new HashSet<>(Set.of(maze.entrance(), hoard));
+        for (final var creature : creatures) {
+            if (maze.isWall(creature.position()) || !taken.add(creature.position())) {
+                throw new IllegalArgumentException("The creature " + creature + " cannot stand there");
             }
         }
-        return passages;
     }
 
-    /// Picks up to a number of blocks in random order, each at least [#SPREAD] steps from the ones picked before.
-    private static List<Position> spread(final List<Position> candidates, final int count, final Random random) {
-        Collections.shuffle(candidates, random);
-        final var chosen = new ArrayList<Position>();
-        for (final var candidate : candidates) {
-            if (chosen.size() == count) {
-                break;
-            }
-            if (chosen.stream().allMatch(other -> other.manhattanDistance(candidate) >= SPREAD)) {
-                chosen.add(candidate);
+    private static void checkBlades(final Maze maze, final Set<Position> blades) {
+        for (final var blade : blades) {
+            if (maze.isWall(blade)) {
+                throw new IllegalArgumentException("The blade at " + blade + " lies in a wall");
             }
         }
-        return chosen;
     }
 
     /// Returns the maze.
@@ -460,96 +383,112 @@ public final class Game {
         final var events = new ArrayList<Event>();
         this.position = target;
         this.movesLeft--;
-        final var met = creatureAt(target);
-        if (met.isPresent() && !fight(met.get(), events)) {
-            return events;
+        creatureAt(target).ifPresent(creature -> fight(creature, events));
+        if (!isOver()) {
+            arrive(target, events);
         }
-        if (this.state == State.SEARCHING && target.equals(this.hoard)) {
-            this.state = State.RETURNING;
-            events.add(Event.HOARD_TAKEN);
-            if (this.hasBlade) {
-                this.hasBlade = false;
-                this.blades.add(target);
-                events.add(Event.BLADE_DROPPED);
-            }
-        } else if (this.state == State.RETURNING && target.equals(this.maze.entrance())) {
-            this.state = State.WON;
-            return events;
-        } else if (!this.hasBlade && !hasHoard() && this.blades.remove(target)) {
-            this.hasBlade = true;
-            events.add(Event.BLADE_TAKEN);
+        if (!isOver()) {
+            moveCreatures(events);
         }
-        if (!moveCreatures(events)) {
-            return events;
-        }
-        if (this.movesLeft == 0) {
+        if (!isOver() && this.movesLeft == 0) {
             this.state = State.LOST;
         }
         return events;
+    }
+
+    /// Lets the player pick up what lies on the block, or win at the entrance with the hoard.
+    private void arrive(final Position block, final List<Event> events) {
+        if (this.state == State.SEARCHING && block.equals(this.hoard)) {
+            takeHoard(events);
+        } else if (this.state == State.RETURNING && block.equals(this.maze.entrance())) {
+            this.state = State.WON;
+        } else if (!this.hasBlade && !hasHoard() && this.blades.remove(block)) {
+            this.hasBlade = true;
+            events.add(Event.BLADE_TAKEN);
+        }
+    }
+
+    private void takeHoard(final List<Event> events) {
+        this.state = State.RETURNING;
+        events.add(Event.HOARD_TAKEN);
+        if (this.hasBlade) {
+            this.hasBlade = false;
+            this.blades.add(this.hoard);
+            events.add(Event.BLADE_DROPPED);
+        }
     }
 
     private Optional<Creature> creatureAt(final Position block) {
         return this.creatures.stream().filter(creature -> creature.position().equals(block)).findFirst();
     }
 
-    /// Lets every wandering creature take a step, by chance: onto a free passage next to it, never onto the
-    /// entrance or the hoard. A creature that scents the player, within [#scentDistance] steps, takes the step
-    /// towards the player; the others go at random, back the way they came only from a dead end.
-    ///
-    /// @return whether the player survived
-    private boolean moveCreatures(final List<Event> events) {
-        final var scent = this.scentDistance > 0 ? Distances.from(this.maze, this.position) : null;
+    /// Lets every wandering creature take a step, by chance, until one of them defeats the player.
+    private void moveCreatures(final List<Event> events) {
+        final var toPlayer = Distances.from(this.maze, this.position);
         for (final var creature : List.copyOf(this.creatures)) {
-            if (!creature.wanders() || !this.creatures.contains(creature)
-                    || this.random.nextDouble() >= WANDER_CHANCE) {
-                continue;
+            if (isOver()) {
+                return;
             }
-            final var options = new ArrayList<Position>();
-            for (final var direction : Direction.values()) {
-                final var block = creature.position().neighbor(direction);
-                if (!this.maze.isWall(block) && !block.equals(this.maze.entrance()) && !block.equals(this.hoard)
-                        && creatureAt(block).isEmpty()) {
-                    options.add(block);
-                }
-            }
-            if (options.isEmpty()) {
-                continue;
-            }
-            final Position target;
-            final var away = scent == null ? Distances.UNREACHABLE : scent.to(creature.position());
-            if (away != Distances.UNREACHABLE && away <= this.scentDistance) {
-                target = options.stream().min(Comparator.comparingInt(scent::to)).orElseThrow();
-            } else {
-                if (options.size() > 1) {
-                    options.remove(creature.previous());
-                }
-                target = options.get(this.random.nextInt(options.size()));
-            }
-            final var moved = creature.movedTo(target);
-            this.creatures.set(this.creatures.indexOf(creature), moved);
-            if (moved.position().equals(this.position) && !fight(moved, events)) {
-                return false;
+            if (creature.wanders() && this.random.nextDouble() < WANDER_CHANCE) {
+                moveCreature(creature, toPlayer, events);
             }
         }
-        return true;
+    }
+
+    /// Moves a creature to a free block next to it, if there is one, and lets it fight a player it meets there.
+    private void moveCreature(final Creature creature, final Distances toPlayer, final List<Event> events) {
+        final var options = freeBlocksNextTo(creature);
+        if (options.isEmpty()) {
+            return;
+        }
+        final var moved = creature.movedTo(chooseStep(creature, options, toPlayer));
+        this.creatures.set(this.creatures.indexOf(creature), moved);
+        if (moved.position().equals(this.position)) {
+            fight(moved, events);
+        }
+    }
+
+    /// Returns the blocks a creature can step to: passages without another creature, never the entrance or the
+    /// hoard.
+    private List<Position> freeBlocksNextTo(final Creature creature) {
+        final var free = new ArrayList<Position>();
+        for (final var direction : Direction.values()) {
+            final var block = creature.position().neighbor(direction);
+            if (!this.maze.isWall(block) && !block.equals(this.maze.entrance()) && !block.equals(this.hoard)
+                    && creatureAt(block).isEmpty()) {
+                free.add(block);
+            }
+        }
+        return free;
+    }
+
+    /// Chooses the next block of a creature. One that scents the player, within [#scentDistance] steps, comes
+    /// closer; the others go at random, back the way they came only from a dead end.
+    private Position chooseStep(final Creature creature, final List<Position> options, final Distances toPlayer) {
+        final var steps = toPlayer.to(creature.position());
+        if (steps != Distances.UNREACHABLE && steps <= this.scentDistance) {
+            return options.stream().min(Comparator.comparingInt(toPlayer::to)).orElseThrow();
+        }
+        final var ways = new ArrayList<>(options);
+        if (ways.size() > 1) {
+            ways.remove(creature.previous());
+        }
+        return ways.get(this.random.nextInt(ways.size()));
     }
 
     /// Fights a creature: with a blade the player wins for sure and the blade breaks; without, by chance. The
-    /// creature dies if the player wins; otherwise the game is lost.
-    ///
-    /// @return whether the player won
-    private boolean fight(final Creature creature, final List<Event> events) {
+    /// creature dies if the player wins; otherwise the game is over.
+    private void fight(final Creature creature, final List<Event> events) {
         if (this.hasBlade) {
             this.hasBlade = false;
+            this.creatures.remove(creature);
             events.add(Event.FIGHT_WON_WITH_BLADE);
         } else if (this.random.nextDouble() < FIGHT_WIN_CHANCE) {
+            this.creatures.remove(creature);
             events.add(Event.FIGHT_WON);
         } else {
             this.state = State.DEFEATED;
             events.add(Event.FIGHT_LOST);
-            return false;
         }
-        this.creatures.remove(creature);
-        return true;
     }
 }
